@@ -11,10 +11,15 @@ Flux STT versioned model names for the Flux STT 1.5 release (deepgram-docs#1415)
 
 ### Added
 
-- Speech-to-text skill: Flux STT model versions. Each family takes a bare name, which resolves to the current default version, and two pinned names, `-v1.0` and `-v1.5` (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`). The skill explains that the default behind a bare name moves forward over time while a pinned name stays on its version, and when to pin. `Connected` can carry `model_info`, an array of `{uuid, name}`, which names the version that served a bare-name request and is omitted when no model information is available. A new common mistake covers the 400 for a shortened (`flux-general-en-v1`) or unpublished version. Mistake 4 and the `numerals` note now name the `flux-general-multi` family, bare or pinned, and mistake 2 points to the `/v2/listen` API reference for Flux STT model names
-- API skill: the Nova vs Flux STT table lists the pinned versions, and Flux STT gotcha 16 covers bare versus pinned names, the exact-suffix rule and its 400, and `model_info` on `Connected`
+- Speech-to-text skill: Flux STT model versions. Each family takes a bare name, which resolves to the current default version, and two pinned names, `-v1.0` and `-v1.5` (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`). The skill explains that the default behind a bare name moves forward over time while a pinned name stays on its version, and when to pin. `Connected` can carry `model_info`, an array of `{uuid, name}` objects, which names the version that served a bare-name request and is omitted when no model information is available. A new mistake 9 covers the 400 for a shortened (`flux-general-en-v1`) or unpublished version; the `Configure` `features` mistake moves from 9 to 10
+- API skill: Flux STT mistake 16 covers bare versus pinned names, the exact-suffix rule and its 400, and `model_info` on `Connected`
 - CLI skill: a note that `dg listen -m` takes a pinned Flux STT version, since the CLI sends any `flux-*` model to `/v2/listen`
 - Voice-agent skill: the pinned Flux STT names are documented for `/v2/listen` only, so `listen.provider.model` keeps a bare name until the Voice Agent STT models page lists pinned ones
+
+### Changed
+
+- Speech-to-text skill: the model-family table names the pinned versions. Mistakes 3 and 4 and the `numerals` note name the `flux-general-en` and `flux-general-multi` families, bare or pinned, and mistake 2 points to this skill and the `/v2/listen` API reference for Flux STT model names
+- API skill: the Nova vs Flux STT table lists the pinned versions, and Flux STT mistake 17 scopes `language_hints` to the `flux-general-multi` family
 
 ### Fixed
 

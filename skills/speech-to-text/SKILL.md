@@ -70,7 +70,7 @@ Flux STT models are versioned. Each family takes a bare name and the published v
 | English | `flux-general-en` | `flux-general-en-v1.0`, `flux-general-en-v1.5` |
 | Multilingual | `flux-general-multi` | `flux-general-multi-v1.0`, `flux-general-multi-v1.5` |
 
-The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name always serves that exact version. Use the bare name by default; pin a version only when the model's behavior must not change underneath you. Any other suffix is rejected (see mistake 9). These names apply to Deepgram's hosted API; self-hosted Flux STT is configured through the `self-hosted` skill.
+The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name serves exactly that version. Use the bare name by default; pin a version only when the model's behavior must not change underneath you. Any other suffix is rejected (see mistake 9). The pinned names are documented for Deepgram's hosted API; for self-hosted Flux STT, see the `self-hosted` skill.
 
 Two query parameters on `/v2/listen` to note:
 
@@ -84,7 +84,7 @@ The server sends `Connected`, then a stream of `TurnInfo` messages. Each `TurnIn
 - `EndOfTurn`: the speaker finished. Send the transcript to your language model. It carries `trigger`: `model`, `manual`, or `timeout`.
 - `EagerEndOfTurn` and `TurnResumed`: emitted only when you set `eager_eot_threshold`. Start drafting a reply on the first; cancel it on the second. The `EndOfTurn` transcript matches the `EagerEndOfTurn` transcript exactly. Expect 50 to 70% more LLM calls in exchange for roughly 100 to 200 ms less end-to-end latency; start with `EndOfTurn` only.
 
-`Connected` can carry `model_info`, an array of `{uuid, name}` (unlike the `/v1/listen` `metadata.model_info` object) whose `name` is the full versioned name of the model serving the stream, such as `flux-general-en-v1.0` or `flux-general-en-v1.5`. A client that asked for a bare name learns from it which version it got. The field is omitted when no model information is available, so treat it as optional.
+`Connected` can carry `model_info`, an array of `{uuid, name}` objects (unlike the `/v1/listen` `metadata.model_info` object); each entry's `name` is the full versioned name of a model serving the stream, such as `flux-general-en-v1.0` or `flux-general-en-v1.5`. A client that asked for a bare name learns from it which version it got. The field is omitted when no model information is available, so treat it as optional.
 
 Three query parameters tune turn detection, and all three can change mid-stream through the `Configure` message below:
 
@@ -111,14 +111,14 @@ For non-English or mixed-language calls use `model=flux-general-multi` (or a pin
 ## Common mistakes
 
 1. `Authorization: Bearer <api key>` returns 401. API keys use `Authorization: Token <key>`. `Bearer` is only for the short-lived JWT that `POST /v1/auth/grant` issues.
-2. A 403 with `{"err_code":"INSUFFICIENT_PERMISSIONS","err_msg":"Project does not have access to the requested model."}` comes back both for a misspelled model name and for a real model the project cannot use. The body carries a `request_id`. Check the spelling before asking for access. `GET https://api.deepgram.com/v1/models` lists the public catalog; `GET /v1/projects/{project_id}/models` lists your project's models. There is no model named `nova-3-conversational`; conversational audio is Flux, `flux-general-en`. The public catalog does not list the Flux STT model names; take them from the `model` parameter in the `/v2/listen` API reference (https://developers.deepgram.com/reference/speech-to-text/listen-flux) or from this skill.
+2. A 403 with `{"err_code":"INSUFFICIENT_PERMISSIONS","err_msg":"Project does not have access to the requested model."}` comes back both for a misspelled model name and for a real model the project cannot use. The body carries a `request_id`. Check the spelling before asking for access. `GET https://api.deepgram.com/v1/models` lists the public catalog; `GET /v1/projects/{project_id}/models` lists your project's models. There is no model named `nova-3-conversational`; conversational audio is Flux, `flux-general-en`. The public catalog does not list the Flux STT model names; take them from this skill or from the `model` parameter in the `/v2/listen` API reference (https://developers.deepgram.com/reference/speech-to-text/listen-flux).
 3. Flux on `/v1/listen` does not work, and `model=flux` is not a valid value. Use `/v2/listen` with `flux-general-en` or `flux-general-multi`, or a pinned version of either.
 4. `language=en` or `language=multi` on Flux is wrong. The model name selects the language. On `/v2/listen`, `language_hint` is accepted only by the `flux-general-multi` family, bare or pinned, and returns 400 on any `flux-general-en` name.
 5. Setting `encoding` or `sample_rate` for containerized audio (WAV, Ogg, WebM) causes errors or garbled output. Omit both and let the container declare the format.
 6. `ForceEndTurn` on `/v1/listen` returns an error; it exists only on Flux.
 7. `smart_format`, `diarize`, and the intelligence parameters are not available on `/v2/listen`. Speaker labels and summaries are a Nova job.
 8. A `KeepAlive` sent as a binary frame is mishandled. Send control messages as text frames and audio as binary frames.
-9. A Flux STT version suffix must be exact. A shortened form such as `flux-general-en-v1`, or a version that is not published, fails the `/v2/listen` handshake with a 400. Write `-v1.0` or `-v1.5` in full, or drop the suffix to get the current default.
+9. A Flux STT version suffix must be exact. A shortened form such as `flux-general-en-v1`, or a version that is not published, fails the `/v2/listen` handshake with a 400, not a 403. Write `-v1.0` or `-v1.5` in full, or drop the suffix to get the current default.
 10. `{"type":"Configure","features":{"numerals":true}}` is the `/v1/listen` form. Flux STT rejects the `features` nesting and closes the connection; on `/v2/listen` send `numerals` as a top-level field, `{"type":"Configure","numerals":true}`.
 
 ## Pricing
