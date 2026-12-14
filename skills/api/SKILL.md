@@ -136,7 +136,7 @@ Both model families are actively maintained and industry-leading. They solve dif
 | | Nova (`/v1/listen`) | Flux STT (`/v2/listen`) |
 |---|---|---|
 | Endpoint | `/v1/listen` | `/v2/listen` |
-| Available models | `nova-3` (also `nova-3-medical`, `nova-3-pharma`), `nova-2`, `nova`, `enhanced`, `base` | `flux-general-en`, `flux-general-multi` |
+| Available models | `nova-3` (also `nova-3-medical`, `nova-3-pharma`), `nova-2`, `nova`, `enhanced`, `base` | `flux-general-en`, `flux-general-multi`, each also pinnable as `-v1.0` or `-v1.5` (e.g. `flux-general-en-v1.5`) |
 | Best for | General transcription — captions, subtitles, call logs, batch | Conversational audio — voice agents, interactive assistants, turn-taking UIs |
 | Output | Continuous transcript stream | Structured turn events + transcripts (built-in turn state machine) |
 | Turn detection | Manual (`utterance_end_ms`, VAD events) | Built-in (EOT, eager-EOT, turn_index) |
@@ -257,7 +257,9 @@ Migrating from Aura? See the official [Migrating from Aura to Flux TTS](https://
 
 ### Flux STT model (`/v2/listen`)
 
-16. **Use `/v2/listen` and a `flux-general-*` model.** Two are served: `flux-general-en` (English) and `flux-general-multi` (multilingual, and the only `/v2/listen` model that accepts `language_hint` / `language_hints`; on `/v1/listen`, `language_hint` biases Nova-3 `language=multi`). `/v1/listen` does not support Flux STT, and `model=flux` alone is not a valid value. Do not include `language` or `encoding` params for containerized audio.
+16. **Use `/v2/listen` and a `flux-general-*` model, and decide whether to pin its version.** Two families are served: `flux-general-en` (English) and `flux-general-multi` (multilingual, and the only `/v2/listen` family that accepts `language_hint` / `language_hints`; on `/v1/listen`, `language_hint` biases Nova-3 `language=multi`). `/v1/listen` does not support Flux STT, and `model=flux` alone is not a valid value. Do not include `language` or `encoding` params for containerized audio.
+
+    Each family takes three names: the bare name (`flux-general-en`, `flux-general-multi`) and two pinned versions (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`). The bare name resolves to the current default version, and the default moves forward over time, so code on a bare name can start getting a newer model with no change on your side. A versioned name serves exactly that version; pin one when turn-detection behavior has to stay fixed. Only those exact suffixes work: a shorter form such as `flux-general-en-v1`, or a version that is not published, fails the handshake with a 400. To see which version actually served a bare-name request, read `model_info` on the `Connected` message, an array of `{uuid, name}` where `name` is the versioned model (`flux-general-en-v1.0`, for example). `model_info` is omitted when no model information is available, so do not require it.
 
 17. **Use `Configure` to update EOT thresholds, keyterms, language hints, and `numerals` mid-session.** Unlike `/v1/listen`, Flux STT supports live reconfiguration after connection, so there is no need to reconnect to change turn detection sensitivity, boost new keyterms, re-bias language detection (`language_hints`, `flux-general-multi` only), or switch `numerals` on for a PIN or order number:
     ```json

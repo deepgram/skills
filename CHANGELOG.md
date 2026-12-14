@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Flux STT versioned model names, ahead of the Flux STT 1.5 release (deepgram-docs#1415). Held until that spec change merges; the `api` references are regenerated from the live spec at release time rather than edited by hand.
+
+### Added
+
+- Speech-to-text skill: Flux STT model versions. Each family takes a bare name, which resolves to the current default version, and two pinned names, `-v1.0` and `-v1.5` (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`). The skill explains that the default behind a bare name moves forward over time while a pinned name stays on its version, and when to pin. `Connected` can carry `model_info` (`{uuid, name}`), which names the version that served a bare-name request and is omitted when no model information is available. A new common mistake covers the 400 for a shortened (`flux-general-en-v1`) or unpublished version, which differs from the 403 a misspelled model name gets
+- API skill: the Nova vs Flux STT table lists the pinned versions, and Flux STT gotcha 16 covers bare versus pinned names, the exact-suffix rule and its 400, and `model_info` on `Connected`
+- CLI skill: a note that `dg listen -m` takes a pinned Flux STT version, since the CLI sends any `flux-*` model to `/v2/listen`
+
 [Unreleased]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.8.0...HEAD
 
 ## [1.8.0] - 2026-10-29
