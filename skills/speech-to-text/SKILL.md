@@ -61,28 +61,30 @@ Connect over WebSocket. Flux has no REST path.
 wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000
 ```
 
-Flux STT models are versioned. Each family accepts three names:
+Send the same `Authorization: Token` header. Audio must be mono. For raw audio (`linear16`, `linear32`, `mulaw`, `alaw`, `opus`, `ogg-opus`) `encoding` and `sample_rate` are required; for WAV, Ogg, or WebM containers omit both. Send 80 ms chunks. Flux STT has no `KeepAlive` message: WebSocket pings replace it, with a 60-second timeout. For in-region processing use `wss://api.eu.deepgram.com/v2/listen`, `wss://api.au.deepgram.com/v2/listen`, or `wss://api.in.deepgram.com/v2/listen` with the same key.
 
-| Family | Current default version | Pinned versions |
+Flux STT models are versioned. Each family takes a bare name and the published versions, currently `-v1.0` and `-v1.5`:
+
+| Family | Bare name (tracks the default) | Pinned versions |
 |---|---|---|
 | English | `flux-general-en` | `flux-general-en-v1.0`, `flux-general-en-v1.5` |
 | Multilingual | `flux-general-multi` | `flux-general-multi-v1.0`, `flux-general-multi-v1.5` |
 
-The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name always serves that exact version. Use the bare name to track the default; pin a version when turn-detection behavior must not change underneath you, for example in a production voice agent. Only the bare name and the exact `-v1.0` and `-v1.5` suffixes are accepted.
-
-Send the same `Authorization: Token` header. Audio must be mono. For raw audio (`linear16`, `linear32`, `mulaw`, `alaw`, `opus`, `ogg-opus`) `encoding` and `sample_rate` are required; for WAV, Ogg, or WebM containers omit both. Send 80 ms chunks. Flux STT has no `KeepAlive` message: WebSocket pings replace it, with a 60-second timeout. For in-region processing use `wss://api.eu.deepgram.com/v2/listen`, `wss://api.au.deepgram.com/v2/listen`, or `wss://api.in.deepgram.com/v2/listen` with the same key.
+The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name always serves that exact version. Use the bare name by default; pin a version only when the model's behavior must not change underneath you. Any other suffix is rejected (see mistake 9). These names apply to Deepgram's hosted API; self-hosted Flux STT is configured through the `self-hosted` skill.
 
 Two query parameters on `/v2/listen` to note:
 
 - `redact` takes `numbers` or `aggressive_numbers`; any other value fails the handshake with 400. Each redacted span becomes a single `*`, not `[REDACTED]` or an entity tag.
 - `profanity_filter=true` works on `/v2/listen`, `language=multi` included.
 
-The server sends `Connected`, then a stream of `TurnInfo` messages. `Connected` can carry `model_info`, an array of `{uuid, name}` whose `name` is the versioned model that is serving the stream (for example `flux-general-en-v1.0`); this is how a client that asked for a bare name learns which version it got. The field is omitted when no model information is available, so treat it as optional. Each carries `event`, `turn_index`, `transcript`, `words` with timestamps, and `end_of_turn_confidence`. The `event` values:
+The server sends `Connected`, then a stream of `TurnInfo` messages. Each `TurnInfo` carries `event`, `turn_index`, `transcript`, `words` with timestamps, and `end_of_turn_confidence`. The `event` values:
 
 - `Update`: roughly every 0.25 s of audio while a turn is in progress.
 - `StartOfTurn`: the speaker began. Use it to interrupt your agent (barge-in).
 - `EndOfTurn`: the speaker finished. Send the transcript to your language model. It carries `trigger`: `model`, `manual`, or `timeout`.
 - `EagerEndOfTurn` and `TurnResumed`: emitted only when you set `eager_eot_threshold`. Start drafting a reply on the first; cancel it on the second. The `EndOfTurn` transcript matches the `EagerEndOfTurn` transcript exactly. Expect 50 to 70% more LLM calls in exchange for roughly 100 to 200 ms less end-to-end latency; start with `EndOfTurn` only.
+
+`Connected` can carry `model_info`, an array of `{uuid, name}` (unlike the `/v1/listen` `metadata.model_info` object) whose `name` is the full versioned name of the model serving the stream, such as `flux-general-en-v1.0` or `flux-general-en-v1.5`. A client that asked for a bare name learns from it which version it got. The field is omitted when no model information is available, so treat it as optional.
 
 Three query parameters tune turn detection, and all three can change mid-stream through the `Configure` message below:
 
@@ -104,19 +106,19 @@ Client control messages, each a JSON text frame:
   - SDK methods: JS 5.9.0 `sendForceEndTurn`, Python 7.8.0 `send_force_end_turn`, Java 0.9.0 `sendForceEndTurn`, Go 3.8.0 `ForceEndTurn()`, Rust 0.10.1 `force_end_turn()`, .NET 7.1.0 `SendForceEndTurn()` on the concrete `FluxWebSocketClient`, not the interface.
 - `{"type":"CloseStream"}` finishes decoding the audio already received, emits the matching `Update` messages, and closes the connection without a WebSocket close status code. It does not finalize the active turn: no `EndOfTurn` is emitted, so the last message is an interim `Update`. To end on a final transcript send `ForceEndTurn` first, then `CloseStream`; messages are processed in order, so the turn ends and then the connection closes. Sent the other way round, the `ForceEndTurn` has no effect.
 
-For non-English or mixed-language calls use `model=flux-general-multi` (or a pinned `flux-general-multi-v1.0` / `flux-general-multi-v1.5`), optionally with repeated `language_hint=<code>` parameters (for example `language_hint=en&language_hint=es`). Without hints the model detects the language itself. `TurnInfo` then includes `languages` and `languages_hinted`. `numerals` formats every number on `flux-general-en`; on `flux-general-multi` it formats English, Spanish, French, German, Russian, Portuguese, Italian, and Dutch, and leaves Hindi and Japanese numbers as spoken.
+For non-English or mixed-language calls use `model=flux-general-multi` (or a pinned `flux-general-multi-v1.0` / `flux-general-multi-v1.5`), optionally with repeated `language_hint=<code>` parameters (for example `language_hint=en&language_hint=es`). Without hints the model detects the language itself. `TurnInfo` then includes `languages` and `languages_hinted`. `numerals` formats every number on the `flux-general-en` family; on the `flux-general-multi` family it formats English, Spanish, French, German, Russian, Portuguese, Italian, and Dutch, and leaves Hindi and Japanese numbers as spoken.
 
 ## Common mistakes
 
 1. `Authorization: Bearer <api key>` returns 401. API keys use `Authorization: Token <key>`. `Bearer` is only for the short-lived JWT that `POST /v1/auth/grant` issues.
-2. A 403 with `{"err_code":"INSUFFICIENT_PERMISSIONS","err_msg":"Project does not have access to the requested model."}` comes back both for a misspelled model name and for a real model the project cannot use. The body carries a `request_id`. Check the spelling before asking for access. `GET https://api.deepgram.com/v1/models` lists the public catalog; `GET /v1/projects/{project_id}/models` lists your project's models. There is no model named `nova-3-conversational`; conversational audio is Flux, `flux-general-en`. The public catalog does not list the Flux model names, so the Flux docs are the source for those.
-3. Flux on `/v1/listen` does not work, and `model=flux` is not a valid value. Use `/v2/listen` with `flux-general-en` or `flux-general-multi`, or a pinned version of either (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`).
-4. `language=en` or `language=multi` on Flux is wrong. The model name selects the language. On `/v2/listen`, `language_hint` is accepted only by `flux-general-multi` and returns 400 on any other model.
+2. A 403 with `{"err_code":"INSUFFICIENT_PERMISSIONS","err_msg":"Project does not have access to the requested model."}` comes back both for a misspelled model name and for a real model the project cannot use. The body carries a `request_id`. Check the spelling before asking for access. `GET https://api.deepgram.com/v1/models` lists the public catalog; `GET /v1/projects/{project_id}/models` lists your project's models. There is no model named `nova-3-conversational`; conversational audio is Flux, `flux-general-en`. The public catalog does not list the Flux STT model names; take them from the `model` parameter in the `/v2/listen` API reference (https://developers.deepgram.com/reference/speech-to-text/listen-flux) or from this skill.
+3. Flux on `/v1/listen` does not work, and `model=flux` is not a valid value. Use `/v2/listen` with `flux-general-en` or `flux-general-multi`, or a pinned version of either.
+4. `language=en` or `language=multi` on Flux is wrong. The model name selects the language. On `/v2/listen`, `language_hint` is accepted only by the `flux-general-multi` family, bare or pinned, and returns 400 on any `flux-general-en` name.
 5. Setting `encoding` or `sample_rate` for containerized audio (WAV, Ogg, WebM) causes errors or garbled output. Omit both and let the container declare the format.
 6. `ForceEndTurn` on `/v1/listen` returns an error; it exists only on Flux.
 7. `smart_format`, `diarize`, and the intelligence parameters are not available on `/v2/listen`. Speaker labels and summaries are a Nova job.
 8. A `KeepAlive` sent as a binary frame is mishandled. Send control messages as text frames and audio as binary frames.
-9. A shortened or unpublished Flux STT version fails the `/v2/listen` handshake with a 400, not the 403 of mistake 2. `flux-general-en-v1` and an unpublished version such as `flux-general-en-v2.0` are rejected; write the version exactly as `-v1.0` or `-v1.5`, or drop the suffix to get the current default.
+9. A Flux STT version suffix must be exact. A shortened form such as `flux-general-en-v1`, or a version that is not published, fails the `/v2/listen` handshake with a 400. Write `-v1.0` or `-v1.5` in full, or drop the suffix to get the current default.
 10. `{"type":"Configure","features":{"numerals":true}}` is the `/v1/listen` form. Flux STT rejects the `features` nesting and closes the connection; on `/v2/listen` send `numerals` as a top-level field, `{"type":"Configure","numerals":true}`.
 
 ## Pricing
