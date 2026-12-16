@@ -17,7 +17,7 @@ Deepgram transcribes audio with two model families on two endpoints. Pick the fa
 
 | | Nova | Flux STT |
 |---|---|---|
-| Model names | `nova-3` (alias of `nova-3-general`), `nova-3-medical`, `nova-3-pharma` | `flux-general-en` (English), `flux-general-multi` (10 languages); pin a version with `-v1.0` or `-v1.5`, for example `flux-general-en-v1.5` |
+| Model names | `nova-3` (alias of `nova-3-general`), `nova-3-medical`, `nova-3-pharma` | `flux-general-en` (English), `flux-general-multi` (multilingual; 10 languages on v1.0); pin a version with `-v1.0` or `-v1.5`, for example `flux-general-en-v1.5` |
 | Endpoint | `/v1/listen`, REST and WebSocket | `/v2/listen`, WebSocket only |
 | Output | A transcript stream | `TurnInfo` events carrying turn state and a transcript per turn |
 | Turn detection | None built in; you use endpointing and your own logic | Built in: `StartOfTurn`, `EagerEndOfTurn`, `TurnResumed`, `EndOfTurn` |

@@ -18,7 +18,7 @@ Flux STT versioned model names for the Flux STT 1.5 release (deepgram-docs#1415)
 
 ### Changed
 
-- Speech-to-text skill: the model-family table names the pinned versions. Mistakes 3 and 4 and the `numerals` note name the `flux-general-en` and `flux-general-multi` families, bare or pinned, and mistake 2 points to this skill and the `/v2/listen` API reference for Flux STT model names
+- Speech-to-text skill: the model-family table names the pinned versions, and its 10-language count for `flux-general-multi` now applies to v1.0 only. Mistakes 3 and 4 and the `numerals` note name the `flux-general-en` and `flux-general-multi` families, bare or pinned, and mistake 2 points to this skill and the `/v2/listen` API reference for Flux STT model names
 - API skill: the Nova vs Flux STT table lists the pinned versions, and Flux STT mistake 17 scopes `language_hints` to the `flux-general-multi` family
 
 ### Fixed
