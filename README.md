@@ -179,7 +179,8 @@ codex mcp add deepgram-docs --url https://api.dx.deepgram.com/kapa/mcp \
   --bearer-token-env-var DEEPGRAM_API_KEY
 ```
 
-`https://developers.deepgram.com/_mcp/server` needs no credential at all. The
+Every Deepgram MCP path needs an API key. Without one, point Codex at
+<https://developers.deepgram.com/llms.txt>, the index of every docs page. The
 `setup-mcp` skill covers every path and the tools each one exposes.
 
 See [Build skills](https://learn.chatgpt.com/docs/build-skills) and [Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) in the Codex documentation.

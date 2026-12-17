@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Setup-mcp skill: drop the hosted docs MCP at `developers.deepgram.com/_mcp/server` as the no-credential Path C. It answers every request with HTTP 404 `{"error":"MCP requires Ask AI, which is disabled for this docs site"}`. Path A (`dg mcp`) is now the default, Path C is the key-in-header hosted server at `api.dx.deepgram.com/kapa/mcp`, and a "No API key" section sends keyless agents to `developers.deepgram.com/llms.txt` and the `.md` form of each page. Also tracks deepctl 0.5.0 on this path: `dg mcp` is stdio only and `--transport sse` now exits with an error, and with no key it connects but fails every tool call. README Codex section updated to match
+
 [Unreleased]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.8.0...HEAD
 
 ## [1.8.0] - 2026-10-29
