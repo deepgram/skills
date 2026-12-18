@@ -99,6 +99,7 @@ dg -o json listen call.wav | jq -r '.results.channels[0].alternatives[0].transcr
 # Flux STT streams only, so feed it stdin or --mic
 ffmpeg -i call.wav -f s16le -ar 16000 -ac 1 - \
   | dg listen -m flux-general-en --encoding linear16 --sample-rate 16000
+# Any flux-* name routes to /v2/listen, so a pinned version works too: -m flux-general-en-v1.5
 
 # Text-to-speech. The default model is flux-alexis-en: Flux TTS over WebSocket, WAV out.
 dg speak "Deploy finished." -o notice.wav

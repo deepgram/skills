@@ -116,6 +116,12 @@ Creates a new API key with specified settings for the project
 
 **application/json**
 
+- `comment` string **(required)**
+- `scopes` string[] **(required)**
+- `tags` string[]
+- `expiration_date` string
+- `time_to_live_in_seconds` number
+
 #### Responses
 
 **200**: API key created successfully

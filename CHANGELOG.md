@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Flux STT versioned model names for the Flux STT 1.5 release (deepgram-docs#1415). The bare names stay valid and keep tracking the current default version; the pinned `-v1.0` and `-v1.5` names are documented alongside them.
+
+### Added
+
+- Speech-to-text skill: Flux STT model versions. Each family takes a bare name, which resolves to the current default version, and two pinned names, `-v1.0` and `-v1.5` (`flux-general-en-v1.0`, `flux-general-en-v1.5`, `flux-general-multi-v1.0`, `flux-general-multi-v1.5`). The skill explains that the default behind a bare name moves forward over time while a pinned name stays on its version, and when to pin. `Connected` can carry `model_info`, an array of `{uuid, name}` objects, which names the version that served a bare-name request and is omitted when no model information is available. A new mistake 9 covers the 400 for a shortened (`flux-general-en-v1`) or unpublished version; the `Configure` `features` mistake moves from 9 to 10
+- API skill: Flux STT mistake 16 covers bare versus pinned names, the exact-suffix rule and its 400, and `model_info` on `Connected`
+- CLI skill: a note that `dg listen -m` takes a pinned Flux STT version, since the CLI sends any `flux-*` model to `/v2/listen`
+- Voice-agent skill: the pinned Flux STT names are documented for `/v2/listen` only, so `listen.provider.model` keeps a bare name until the Voice Agent STT models page lists pinned ones
+- Speech-to-text skill: on `flux-general-multi-v1.5`, each `TurnInfo` word carries an optional `language`; v1.0 omits it
+
+### Changed
+
+- Speech-to-text skill: the model-family table names the pinned versions and gives the `flux-general-multi` language count per version (10 on v1.0, 55 on v1.5). v1.5 and the pinned names are scoped to `api.deepgram.com`; the EU, AU, and IN endpoints and self-hosted Flux STT take bare names until they serve them. Mistakes 3 and 4 and the `numerals` note name the `flux-general-en` and `flux-general-multi` families, bare or pinned, and mistake 2 points to this skill and the `/v2/listen` API reference for Flux STT model names
+- API skill: the Nova vs Flux STT table lists the pinned versions, and Flux STT mistake 17 scopes `language_hints` to the `flux-general-multi` family
+- API skill: Flux STT mistake 16 scopes v1.5 and the pinned names to `api.deepgram.com`
+- API skill: `references/listen.md` regenerated from the live specs; it lists the six Flux STT model names, `model_info` on `Connected`, per-version `language_hint` coverage, and the per-word `language` on `TurnInfo`
+
+### Fixed
+
+- API skill: Flux TTS mistake 9 no longer says Flux STT is unversioned
+
+### Changed: API reference spec drift (#26, unrelated to Flux STT)
+
+The same regeneration picked up upstream spec changes outside Flux STT.
+
+- API skill: `references/listen.md` adds `redact_usage` on `/v1/listen` and `/v2/listen`
+- API skill: `references/speak.md` adds `normalize_volume`, the 2,000-character REST text limit, and the current Flux TTS voice list, and updates message descriptions
+- API skill: `references/agent.md` and `references/projects.md` pick up upstream description and schema changes, including new Think providers and the key-creation request fields
+
 [Unreleased]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.8.0...HEAD
 
 ## [1.8.0] - 2026-10-29
