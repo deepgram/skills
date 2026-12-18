@@ -69,6 +69,7 @@ Transcribe audio and video using Deepgram's speech-to-text REST API
 - `profanity_filter` boolean (default: `false`) — Profanity Filter looks for recognized profanity and converts it to the nearest recognized non-profane word or removes it from the transcript completely
 - `punctuate` boolean (default: `false`) — Add punctuation and capitalization to the transcript
 - `redact` string | `pci` | `pii` | `numbers`[] (default: `false`) — Redaction removes sensitive information from your transcripts
+- `redact_usage` boolean (default: `false`) — Replaces the values of user-supplied text parameters (`keyterm`, `keywords`, `replace`, `search`, `extra`, `custom_topic`, and `custom_intent`) with `[REDACTED]` in this request's usage records. Does not affect transcription, the response, `tag`, or `callback`. Independent of `mip_opt_out`. https://developers.deepgram.com/docs/redact-usage
 - `replace` string | string[] — Search for terms or phrases in submitted audio and replaces them
 - `search` string | string[] — Search for terms or phrases in submitted audio
 - `smart_format` boolean (default: `false`) — Apply formatting to transcript output. When set to true, additional formatting will be applied to transcripts to improve readability
@@ -123,6 +124,7 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
 - `profanity_filter` `true` | `false` (default: `false`) — Profanity Filter looks for recognized profanity and converts it to the nearest recognized non-profane word or removes it from the transcript completely
 - `punctuate` `true` | `false` (default: `false`) — Add punctuation and capitalization to the transcript
 - `redact` `true` | `false` | `pci` | `numbers` | `aggressive_numbers` | `ssn` (default: `false`) — Redaction removes sensitive information from your transcripts
+- `redact_usage` `true` | `false` (default: `false`) — Replaces the values of user-supplied text parameters (`keyterm`, `keywords`, `replace`, `search`, and `extra`) with `[REDACTED]` in this request's usage records. Does not affect transcription, the response, or `tag`. Independent of `mip_opt_out`. https://developers.deepgram.com/docs/redact-usage
 - `replace` string | string[] — Search for terms or phrases in submitted audio and replaces them
 - `sample_rate` any — Any type
 - `search` string | string[] — Search for terms or phrases in submitted audio
@@ -134,21 +136,24 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
 
 #### Client → Server Messages
 
-**ListenV1Media** — Send audio or video data to be transcribed
+**ListenV1Media** — Audio data is transmitted as raw binary WebSocket messages
 
-**ListenV1Finalize** — Send a Finalize message to flush the WebSocket stream
-
-  - `type` `Finalize` | `CloseStream` | `KeepAlive` **(required)** — Message type identifier
-
-**ListenV1CloseStream** — Send a CloseStream message to close the WebSocket stream
+**ListenV1Finalize** — Control messages for managing the Speech to Text WebSocket connection
 
   - `type` `Finalize` | `CloseStream` | `KeepAlive` **(required)** — Message type identifier
 
-**ListenV1KeepAlive** — Send a KeepAlive message to keep the WebSocket stream alive
+**ListenV1CloseStream** — Control messages for managing the Speech to Text WebSocket connection
 
   - `type` `Finalize` | `CloseStream` | `KeepAlive` **(required)** — Message type identifier
 
-**ListenV1Configure** — Send a Configure message to update keyterms or formatting features mid-stream
+**ListenV1KeepAlive** — Control messages for managing the Speech to Text WebSocket connection
+
+  - `type` `Finalize` | `CloseStream` | `KeepAlive` **(required)** — Message type identifier
+
+**ListenV1Configure** — Updates the configuration of an open stream without reconnecting. Fields you omit keep their current values.
+  The server answers every `Configure` with exactly one `ConfigureSuccess` or `ConfigureFailure` message. On
+  failure, the stream keeps its previous configuration. Only one `Configure` can be pending at a time; wait for
+  its response before sending another.
 
   - `type` `Configure` **(required)** — Message type identifier
   - `keyterms` string[] — Replaces the stream's keyterms. Compatible with all Nova-3 models, monolingual and multilingual; on other
@@ -164,13 +169,15 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
 
 #### Server → Client Messages
 
-**ListenV1ConfigureSuccess** — Receive confirmation that a Configure message was applied
+**ListenV1ConfigureSuccess** — Confirms that a `Configure` message was applied. Echoes the fields the `Configure` replaced; fields it did not
+  change are omitted.
 
   - `type` `ConfigureSuccess` **(required)** — Message type identifier
   - `request_id` string **(required)** — The unique identifier of the request
   - `keyterms` string[] — The keyterms now in effect. Present only when the `Configure` replaced them.
 
-**ListenV1ConfigureFailure** — Receive notice that a Configure message was rejected; the stream keeps its previous configuration
+**ListenV1ConfigureFailure** — Indicates that a `Configure` message was rejected in full. The stream keeps its previous configuration and
+  stays open.
 
   - `type` `ConfigureFailure` **(required)** — Message type identifier
   - `request_id` string **(required)** — The unique identifier of the request
@@ -183,7 +190,7 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
     - `CONFIGURE_INTERNAL_ERROR`: the server failed to apply the configuration.
   - `description` string **(required)** — A human-readable explanation of the rejection
 
-**ListenV1Results** — Receive transcription results
+**ListenV1Results** — Deepgram has responded with a transcription
 
   - `type` `Results` **(required)** — Message type identifier
   - `channel_index` integer[] **(required)** — The index of the channel
@@ -196,7 +203,7 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
   - `from_finalize` boolean — Whether the transcription is from a finalize message
   - `entities` { label: string, value: string, raw_value: string, confidence: number, start_word: integer, end_word: integer }[] — Extracted entities from the audio when detect_entities is enabled. Only present in is_final messages. Returns an empty array if no entities are detected
 
-**ListenV1Metadata** — Receive metadata about the transcription
+**ListenV1Metadata** — Metadata event - these are usually information describing the connection
 
   - `type` `Metadata` **(required)** — Message type identifier
   - `transaction_key` string **(required)** — The transaction key
@@ -206,19 +213,21 @@ Transcribe audio and video using Deepgram's speech-to-text WebSocket
   - `duration` number **(required)** — The duration
   - `channels` integer **(required)** — The channels
 
-**ListenV1UtteranceEnd** — Receive an utterance end event
+**ListenV1UtteranceEnd** — An utterance has ended
 
   - `type` `UtteranceEnd` **(required)** — Message type identifier
   - `channel` integer[] **(required)** — The channel
   - `last_word_end` number **(required)** — The last word end
 
-**ListenV1SpeechStarted** — Receive a speech started event
+**ListenV1SpeechStarted** — `vad_events` is true and speech has been detected
 
   - `type` `SpeechStarted` **(required)** — Message type identifier
   - `channel` integer[] **(required)** — The channel
   - `timestamp` number **(required)** — The timestamp
 
-**ListenV1Error** — Receive a non-fatal error message, such as for an unparseable text message. Fatal failures close the socket instead.
+**ListenV1Error** — Receive an error message from the server. The stream stays open after a `SchemaError` and
+  continues with its previous settings. Fatal failures close the socket with a close frame and
+  send no `Error` message. Rejected `Configure` messages return `ConfigureFailure` instead.
 
   - `type` `Error` **(required)** — Message type identifier for error responses
   - `variant` string **(required)** — The error category. `SchemaError` means the server could not parse a client text message.
@@ -236,7 +245,12 @@ for natural voice conversations
 
 #### Connection Parameters
 
-- `model` `flux-general-en` | `flux-general-multi` — Defines the AI model used to process submitted audio.
+- `model` `flux-general-en` | `flux-general-en-v1.0` | `flux-general-en-v1.5` | `flux-general-multi` | `flux-general-multi-v1.0` | `flux-general-multi-v1.5` — Defines the AI model used to process submitted audio. Pass a bare name to
+  use the current default version for that model family, or a versioned name
+  to pin an exact model. Only the bare name and the exact versions listed
+  here are accepted. Shorter forms, such as `flux-general-en-v1`, are
+  rejected with a `400`, and so is a version that is not published. The
+  `Connected` message reports which model served the request.
 - `encoding` `linear16` | `linear32` | `mulaw` | `alaw` | `opus` | `ogg-opus` — Encoding of the audio stream. Required if sending non-containerized/raw audio. If sending containerized audio, this parameter should be omitted.
 - `sample_rate` any — Any type
 - `eager_eot_threshold` number — End-of-turn confidence required to fire an eager end-of-turn event. When set, enables EagerEndOfTurn and TurnResumed events. Valid range: 0.3 - 0.9.
@@ -254,25 +268,29 @@ for natural voice conversations
   phrase as a single keyterm, join the words with `%20` or `+`
   (for example, `keyterm=customer%20service`). Do not separate keyterms
   with commas, semicolons, or line breaks.
-- `language_hint` string | string[] — Language hints constrain and prioritize language detection for the
-  flux-general-multi model. Pass multiple language_hint query parameters
+- `language_hint` string | string[] — Language hints constrain and prioritize language detection for Flux
+  Multilingual models. Pass multiple language_hint query parameters
   to specify multiple language codes. Empty values are rejected.
-  Only valid when model is flux-general-multi.
+  Only valid when model is `flux-general-multi`, `flux-general-multi-v1.0`,
+  or `flux-general-multi-v1.5`. Supported codes depend on the model
+  version: `flux-general-multi-v1.0` supports 10 languages and
+  `flux-general-multi-v1.5` supports 55.
 - `profanity_filter` `true` | `false` (default: `false`) — Profanity Filter looks for recognized profanity and converts it to the nearest recognized non-profane word or removes it from the transcript completely.
 - `numerals` `true` | `false` (default: `false`) — Numerals converts numbers from written format to numerical format
 - `redact` `numbers` | `aggressive_numbers` — Redaction removes sensitive information from your transcripts. On Flux, only `numbers` and `aggressive_numbers` are supported.
+- `redact_usage` `true` | `false` (default: `false`) — Replaces keyterms and other user-supplied text with `[REDACTED]` in this connection's usage records, including keyterms sent in later Configure messages. Does not affect transcription, the response, or `tag`. Independent of `mip_opt_out`. https://developers.deepgram.com/docs/redact-usage
 - `mip_opt_out` any — Any type
 - `tag` any — Any type
 
 #### Client → Server Messages
 
-**ListenV2Media** — Send audio or video data to be transcribed
+**ListenV2Media** — Audio data is transmitted as raw binary WebSocket messages
 
-**ListenV2CloseStream** — Send a CloseStream message to close the WebSocket stream
+**ListenV2CloseStream** — Control messages for managing the Speech to Text WebSocket connection
 
   - `type` `CloseStream` **(required)** — Message type identifier
 
-**ListenV2ForceEndTurn** — Send a ForceEndTurn message to immediately end the current turn
+**ListenV2ForceEndTurn** — Force the current turn to end immediately. Flux ends the turn on the audio transcribed so far — the transcript matches the most recent `Update` — and emits a standard `EndOfTurn` message with `trigger` set to `manual`. Sent as a WebSocket text frame, with no additional fields. Supported only on the Flux `/v2/listen` endpoint.
 
   - `type` `ForceEndTurn` **(required)** — Message type identifier
 
@@ -294,19 +312,25 @@ for natural voice conversations
     (for example, `keyterm=customer%20service`). Do not separate keyterms
     with commas, semicolons, or line breaks.
   - `language_hints` string[] — Language hints to constrain and prioritize language detection.
-    Only valid when the model is flux-general-multi. If this field is not supplied,
-    the session will continue to use the currently configured value.
+    Only valid on Flux Multilingual models (`flux-general-multi` and its
+    versioned names). If this field is not supplied, the session will
+    continue to use the currently configured value.
   - `numerals` boolean (default: `false`) — Numerals converts numbers from written format to numerical format. Applies to transcripts Flux STT sends after it processes the update.
+  - `redact_usage` boolean — Set to `true` to redact keyterms sent in this and later Configure messages from this connection's usage records. Does not redact keyterms in the connection URL; set the `redact_usage` query parameter for that. Once on, it stays on for the rest of the connection; `false` has no effect.
 
 #### Server → Client Messages
 
-**ListenV2Connected** — Receive a connected message
+**ListenV2Connected** — This message is sent at the start of each connection, indicating the connection is active.
 
   - `type` `Connected` **(required)** — Message type identifier
   - `request_id` string **(required)** — The unique identifier of the request
   - `sequence_id` integer **(required)** — Starts at `0` and increments for each message the server sends
     to the client.  This includes messages of other types, like
     `TurnInfo` messages.
+  - `model_info` { uuid: string, name: string }[] — The models serving this request. When you request a bare model name,
+    such as `flux-general-en`, this reports the exact versioned model
+    that served the stream. This field is omitted when no model
+    information is available.
 
 **ListenV2TurnInfo** — Receive a turn info message
 
@@ -324,7 +348,7 @@ for natural voice conversations
   - `audio_window_start` string **(required)** — Start time in seconds of the audio range that was transcribed
   - `audio_window_end` string **(required)** — End time in seconds of the audio range that was transcribed
   - `transcript` string **(required)** — Text that was said over the course of the current turn
-  - `words` { word: string, confidence: string, start: number, end: number }[] **(required)** — The words in the `transcript`
+  - `words` { word: string, confidence: string, start: number, end: number, language: string }[] **(required)** — The words in the `transcript`
   - `end_of_turn_confidence` string **(required)** — Confidence that no more speech is coming in this turn
   - `trigger` string — The cause of the turn ending. Present on every `EndOfTurn` event and only there.
 
@@ -336,7 +360,7 @@ for natural voice conversations
 
     This is an open enum. New values may be added over time, so clients must tolerate values they do not recognize.
   - `languages` string[] — Detected languages sorted by descending frequency in the
-    transcript. Only present when the flux-general-multi model
+    transcript. Only present when a Flux Multilingual model
     detects languages in the audio.
   - `languages_hinted` string[] — The language hints that were supplied for this turn. Only
     present when language hints are configured.
@@ -359,8 +383,9 @@ for natural voice conversations
     phrase as a single keyterm, join the words with `%20` or `+`
     (for example, `keyterm=customer%20service`). Do not separate keyterms
     with commas, semicolons, or line breaks.
-  - `language_hints` string[] — The currently active language hints. Only applicable to the flux-general-multi model.
+  - `language_hints` string[] — The currently active language hints. Only applicable to Flux Multilingual models.
   - `numerals` boolean (default: `false`) — Whether numeral formatting is enabled for transcripts Flux STT sends after it processes the update.
+  - `redact_usage` boolean — Whether usage redaction is on for this connection.
   - `sequence_id` integer **(required)** — Starts at `0` and increments for each message the server sends
     to the client.  This includes messages of other types, like
     `TurnInfo` messages.
@@ -375,7 +400,7 @@ for natural voice conversations
   - `code` string — Failure code identifying the rejected configuration
   - `description` string — A human-readable description of the configuration failure
 
-**ListenV2Warning** — Receive a warning; the server keeps the connection open
+**ListenV2Warning** — Informational message; the server ignores the requested action and keeps the connection open. Every warning carries a `code` and a human-readable `description`.
 
   - `type` `Warning` **(required)** — Message type identifier
   - `request_id` string **(required)** — The unique identifier of the request
@@ -385,7 +410,7 @@ for natural voice conversations
   - `code` string **(required)** — Warning code identifying the condition, in `SCREAMING_SNAKE_CASE`
   - `description` string **(required)** — A human-readable description of the warning
 
-**ListenV2FatalError** — Receive a fatal error message
+**ListenV2FatalError** — Receive an error message from the server when a fatal error occurs
 
   - `type` `Error` **(required)** — Message type identifier
   - `sequence_id` integer **(required)** — Starts at `0` and increments for each message the server sends

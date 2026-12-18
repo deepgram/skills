@@ -17,7 +17,7 @@ Deepgram transcribes audio with two model families on two endpoints. Pick the fa
 
 | | Nova | Flux STT |
 |---|---|---|
-| Model names | `nova-3` (alias of `nova-3-general`), `nova-3-medical`, `nova-3-pharma` | `flux-general-en` (English), `flux-general-multi` (multilingual; 10 languages on v1.0); pin a version with `-v1.0` or `-v1.5`, for example `flux-general-en-v1.5` |
+| Model names | `nova-3` (alias of `nova-3-general`), `nova-3-medical`, `nova-3-pharma` | `flux-general-en` (English), `flux-general-multi` (multilingual; 10 languages on v1.0, 55 on v1.5); pin a version with `-v1.0` or `-v1.5`, for example `flux-general-en-v1.5` |
 | Endpoint | `/v1/listen`, REST and WebSocket | `/v2/listen`, WebSocket only |
 | Output | A transcript stream | `TurnInfo` events carrying turn state and a transcript per turn |
 | Turn detection | None built in; you use endpointing and your own logic | Built in: `StartOfTurn`, `EagerEndOfTurn`, `TurnResumed`, `EndOfTurn` |
@@ -70,7 +70,7 @@ Flux STT models are versioned. Each family takes a bare name and the published v
 | English | `flux-general-en` | `flux-general-en-v1.0`, `flux-general-en-v1.5` |
 | Multilingual | `flux-general-multi` | `flux-general-multi-v1.0`, `flux-general-multi-v1.5` |
 
-The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name serves exactly that version. Use the bare name by default; pin a version only when the model's behavior must not change underneath you. Any other suffix is rejected (see mistake 9). The pinned names are documented for Deepgram's hosted API; for self-hosted Flux STT, see the `self-hosted` skill.
+The bare name resolves to whichever version is the current default, and that default moves to a newer version over time, so a bare name can start serving a different model without a code change. A versioned name serves exactly that version. Use the bare name by default; pin a version only when the model's behavior must not change underneath you. Any other suffix is rejected (see mistake 9). v1.5 and the pinned names are served on `api.deepgram.com`. The EU, AU, and IN endpoints and self-hosted Flux STT do not serve them yet, so use a bare name there; for self-hosted Flux STT, see the `self-hosted` skill.
 
 Two query parameters on `/v2/listen` to note:
 
@@ -106,7 +106,7 @@ Client control messages, each a JSON text frame:
   - SDK methods: JS 5.9.0 `sendForceEndTurn`, Python 7.8.0 `send_force_end_turn`, Java 0.9.0 `sendForceEndTurn`, Go 3.8.0 `ForceEndTurn()`, Rust 0.10.1 `force_end_turn()`, .NET 7.1.0 `SendForceEndTurn()` on the concrete `FluxWebSocketClient`, not the interface.
 - `{"type":"CloseStream"}` finishes decoding the audio already received, emits the matching `Update` messages, and closes the connection without a WebSocket close status code. It does not finalize the active turn: no `EndOfTurn` is emitted, so the last message is an interim `Update`. To end on a final transcript send `ForceEndTurn` first, then `CloseStream`; messages are processed in order, so the turn ends and then the connection closes. Sent the other way round, the `ForceEndTurn` has no effect.
 
-For non-English or mixed-language calls use `model=flux-general-multi` (or a pinned `flux-general-multi-v1.0` / `flux-general-multi-v1.5`), optionally with repeated `language_hint=<code>` parameters (for example `language_hint=en&language_hint=es`). Without hints the model detects the language itself. `TurnInfo` then includes `languages` and `languages_hinted`. `numerals` formats every number on the `flux-general-en` family; on the `flux-general-multi` family it formats English, Spanish, French, German, Russian, Portuguese, Italian, and Dutch, and leaves Hindi and Japanese numbers as spoken.
+For non-English or mixed-language calls use `model=flux-general-multi` (or a pinned `flux-general-multi-v1.0` / `flux-general-multi-v1.5`), optionally with repeated `language_hint=<code>` parameters (for example `language_hint=en&language_hint=es`). Without hints the model detects the language itself. `TurnInfo` then includes `languages` and `languages_hinted`. On `flux-general-multi-v1.5`, each entry in `words` also carries `language`; v1.0 omits it, so treat it as optional. `numerals` formats every number on the `flux-general-en` family; on the `flux-general-multi` family it formats English, Spanish, French, German, Russian, Portuguese, Italian, and Dutch, and leaves Hindi and Japanese numbers as spoken.
 
 ## Common mistakes
 

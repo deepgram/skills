@@ -49,7 +49,7 @@ Convert text into natural-sounding speech using Deepgram's TTS REST API
 
 **application/json**
 
-- `text` string **(required)** — The text content to be converted to speech
+- `text` string **(required)** — Text to convert to speech. The limit is 2,000 characters per REST request. Requests that exceed the limit return HTTP `413`. Split longer inputs at sentence boundaries into chunks of 2,000 characters or fewer and send each chunk in a separate request.
 
 #### Responses
 
@@ -73,6 +73,7 @@ Synthesize a complete block of text into a single audio response using Deepgram'
 - `encoding` `linear16` | `flac` | `mulaw` | `alaw` | `mp3` | `opus` | `aac` (default: `mp3`) — Encoding allows you to specify the expected encoding of your audio output
 - `expressivity` `-2` | `-1` | `0` | `1` | `2` (default: `0`) — Expressive range of the generated speech, on a calm-to-animated axis. Accepted values: `-2`, `-1`, `0`, `1`, `2`. `0` (the default) is the voice's tuned delivery and the production-validated setting, with `-2` the calm end of the range and `2` the animated end. Supported on all Flux voices; applies to the whole request. Beta: behavior may change in future model versions, and non-default values increase the risk of hallucinations and pronunciation errors; audition before shipping. An invalid value is rejected with a `400` — `EXPRESSIVITY_OUT_OF_RANGE` for a value outside the range, `EXPRESSIVITY_INCREMENT_INVALID` for a fractional value. See [Expressivity](/docs/tts-expressivity).
 - `model` string **(required)** — Flux TTS model used to synthesize the submitted text, in the form `flux-{voice}-{language}` (for example, `flux-alexis-en`). Required; unlike the v1 (Aura) endpoint there is no default and only flux models are accepted.
+- `normalize_volume` boolean (default: `true`) — Normalizes the loudness of the generated speech to a consistent level across voices and requests. On by default; set to `false` to opt out. Peak limiting is applied either way.
 - `sample_rate` `8000` | `16000` | `24000` | `32000` | `44100` | `48000` | `8000` | `16000` | `8000` | `16000` | `8000` | `16000` | `22050` | `32000` | `48000` (default: `24000`) — Sample Rate specifies the sample rate for the output audio. Based on the encoding, different sample rates are supported. For some encodings, the sample rate is not configurable
 - `speed` number (default: `1`) — Speaking rate multiplier that adjusts the pace of generated speech while preserving natural prosody and voice quality. Accepted values run `0.5` to `1.5` in `0.05` increments. Not yet supported in all languages. When the text contains an inline pause marker, speed is capped at `1.15` (`PAUSE_SPEED_CAP_EXCEEDED` above that). A value other than `1.0` cannot be combined with inline pronunciation controls (`CONTROL_COMBINATION_INVALID`).
 - `priority` `low` — Processing priority for asynchronous (callback) requests. The only supported value is low.
@@ -81,7 +82,7 @@ Synthesize a complete block of text into a single audio response using Deepgram'
 
 **application/json**
 
-- `text` string **(required)** — The text content to be converted to speech. For English, German, Dutch, French, Hindi, Italian, Japanese, Portuguese, Russian and Spanish, the server normalizes the text (numbers, dates, abbreviations) before synthesis; the other languages are in Early Access without text normalization, so write numbers and dates out in words. May contain inline pause controls (`\{pause:500ms\}`, 500-3000 ms in 100 ms steps, at most 8 per request) and inline pronunciation controls (`\{"word": "...", "pronounce": "<IPA>"\}`, Early Access). Pronunciation cannot be combined with pause or with a `speed` other than `1.0`, and `speed` is capped at `1.15` when a pause is present. See [Speed, Pause, Pronunciation](/docs/tts-voice-controls).
+- `text` string **(required)** — Text to convert to speech. The limit is 2,000 characters per REST request. Requests that exceed the limit return HTTP `413`. Split longer inputs at sentence boundaries into chunks of 2,000 characters or fewer and send each chunk in a separate request. For English, German, Dutch, French, Hindi, Italian, Japanese, Portuguese, Russian and Spanish, the server normalizes the text (numbers, dates, abbreviations) before synthesis; the other languages are in Early Access without text normalization, so write numbers and dates out in words. May contain inline pause controls (`\{pause:500ms\}`, 500-3000 ms in 100 ms steps, at most 8 per request) and inline pronunciation controls (`\{"word": "...", "pronounce": "<IPA>"\}`, Early Access). Pronunciation cannot be combined with pause or with a `speed` other than `1.0`, and `speed` is capped at `1.15` when a pause is present. See [Speed, Pause, Pronunciation](/docs/tts-voice-controls).
 
 #### Responses
 
@@ -105,28 +106,28 @@ Convert text into natural-sounding speech using Deepgram's TTS WebSocket
 
 #### Client → Server Messages
 
-**SpeakV1Text** — Text to convert to audio
+**SpeakV1Text** — Request to convert text to speech
 
   - `type` `Speak` **(required)** — Message type identifier
   - `text` string **(required)** — The input text to be converted to speech
 
-**SpeakV1Flush** — Flush the buffer and receive the final audio for text sent so far
+**SpeakV1Flush** — Control messages for managing the Text to Speech WebSocket connection
 
   - `type` `Flush` | `Clear` | `Close` **(required)** — Message type identifier
 
-**SpeakV1Clear** — Clear the buffer and start a new audio generation. Potentially destructive operation for any text in the buffer
+**SpeakV1Clear** — Control messages for managing the Text to Speech WebSocket connection
 
   - `type` `Flush` | `Clear` | `Close` **(required)** — Message type identifier
 
-**SpeakV1Close** — Flush the buffer and close the connection gracefully after all audio is generated
+**SpeakV1Close** — Control messages for managing the Text to Speech WebSocket connection
 
   - `type` `Flush` | `Clear` | `Close` **(required)** — Message type identifier
 
 #### Server → Client Messages
 
-**SpeakV1Audio** — Receive audio chunks as they are generated
+**SpeakV1Audio** — Audio data in the format specified by the request parameters
 
-**SpeakV1Metadata** — Receive metadata about the audio generation
+**SpeakV1Metadata** — Metadata sent after the WebSocket handshake
 
   - `type` `Metadata` **(required)** — Message type identifier
   - `request_id` string **(required)** — Unique identifier for the request
@@ -166,41 +167,42 @@ per-turn billing and timing.
 - `sample_rate` `8000` | `16000` | `24000` | `32000` | `44100` | `48000` — Output sample rate in Hz. With `linear16`, valid values are `8000`, `16000`, `24000`, `32000`, `44100`, and `48000`. With `mulaw` or `alaw`, valid values are `8000` and `16000`. Defaults to the model's native sample rate.
 - `speed` number (default: `1`) — Speech-rate multiplier. `1.0` is the model's nominal rate; lower is slower. Accepted values run `0.5` to `1.5` in `0.05` increments. A value outside that range is rejected with `SPEED_OUT_OF_RANGE`; a value inside it but off the `0.05` increment with `SPEED_INCREMENT_INVALID`. Models and languages without runtime speed control reject any value with `SPEED_NOT_SUPPORTED`. A speed other than `1.0` cannot be combined with inline pronunciation controls; see [Speed, Pause, Pronunciation](/docs/tts-voice-controls).
 - `expressivity` `-2` | `-1` | `0` | `1` | `2` (default: `0`) — Expressive range of the generated speech, on a calm-to-animated axis. Accepted values: `-2`, `-1`, `0`, `1`, `2`. `0` (the default) is the voice's tuned delivery and the production-validated setting, with `-2` the calm end of the range and `2` the animated end. Supported on all Flux voices. Fixed for the connection — not settable via `Configure`. Beta: behavior may change in future model versions, and non-default values increase the risk of hallucinations and pronunciation errors; audition before shipping. An invalid value fails the connection with a `400` — `EXPRESSIVITY_OUT_OF_RANGE` for a value outside the range, `EXPRESSIVITY_INCREMENT_INVALID` for a fractional value. See [Expressivity](/docs/tts-expressivity).
+- `normalize_volume` `true` | `false` (default: `true`) — Normalizes the loudness of the generated speech to a consistent level across voices and turns. On by default; set to `false` to opt out. Peak  limiting is applied either way.
 - `mip_opt_out` boolean (default: `false`) — Opts out requests from the Deepgram Model Improvement Program. Refer to our Docs for pricing impacts before setting this to true. https://dpgr.am/deepgram-mip
 - `tag` string | string[] — Label your requests for the purpose of identification during usage reporting
 
 #### Client → Server Messages
 
-**SpeakV2Speak** — Send text to be synthesized into the active turn
+**SpeakV2Speak** — Send text to be synthesized into the active turn. For English, German, Dutch, French, Hindi, Italian, Japanese, Portuguese, Russian and Spanish, the server applies text normalization (numbers, dates, abbreviations) before synthesis; the other languages are in Early Access without it, so write numbers and dates out in words. It tracks the active turn internally and assigns a `speech_id`; clients do not specify one.
 
   - `type` `Speak` **(required)** — Message type identifier
   - `text` string **(required)** — The input text to synthesize. May contain inline pronunciation controls (`\{"word": "...", "pronounce": "<IPA>"\}`), which are in Early Access. Inline pause controls are supported on the batch (REST) transport only; a pause marker sent over the WebSocket fails the connection with `DATA-0002`. Pronunciation cannot be combined with a `speed` other than `1.0`: text carrying a pronunciation control on a session opened with `speed`, or after a `Configure` that set it, also fails the connection with `DATA-0002`. See [Speed, Pause, Pronunciation](/docs/tts-voice-controls).
 
-**SpeakV2Flush** — End the active turn and generate the remaining audio
+**SpeakV2Flush** — End the active turn. The server drains the buffer, generates the remaining audio, and reports the turn with a `SpeechMetadata` event.
 
   - `type` `Flush` **(required)** — Message type identifier
 
-**SpeakV2Interrupt** — Cancel the active turn because the user barged in
+**SpeakV2Interrupt** — Report that the user barged in. The server stops active audio generation, discards any buffered text pending generation, and replies with `SpeechInterrupted` once the model confirms the cancelled turn has drained.
 
   - `type` `Interrupt` **(required)** — Message type identifier
   - `playback_offset` { type: `time_ms`, value: integer } — How much audio the client had played when the user barged in. Optional: without it the server cannot split the turn's text, so `SpeechInterrupted` omits `text_spoken` and `text_remaining`.
 
     The offset is cumulative from the start of the *session*, not from the start of the current turn. Each `Interrupt` must advance past the position the previous one established.
 
-**SpeakV2Configure** — Update synthesis configuration mid-session
+**SpeakV2Configure** — Update synthesis configuration mid-session without reconnecting. Omitted fields keep their current value, and a `Configure` naming no field at all is accepted as a no-op. An accepted change takes effect at the next segment boundary, not mid-segment, so audio already generated is unaffected. Answered by exactly one of `ConfigureSuccess` or `ConfigureFailure`. A rejected `Configure` leaves the previous configuration in force.
 
   - `type` `Configure` **(required)** — Message type identifier
   - `speed` number (default: `1`) — Speech-rate multiplier. `1.0` is the model's nominal rate; lower is slower. Accepted values run `0.5` to `1.5` in `0.05` increments. A value outside that range is rejected with `SPEED_OUT_OF_RANGE`; a value inside it but off the `0.05` increment with `SPEED_INCREMENT_INVALID`. Models and languages without runtime speed control reject any value with `SPEED_NOT_SUPPORTED`. A speed other than `1.0` cannot be combined with inline pronunciation controls; see [Speed, Pause, Pronunciation](/docs/tts-voice-controls).
 
-**SpeakV2Close** — Gracefully close the connection, draining all remaining and queued audio
+**SpeakV2Close** — Gracefully close the connection. The server drains all remaining audio (the active turn plus any turns still queued behind it), emits a final `SessionMetadata`, then closes the socket.
 
   - `type` `Close` **(required)** — Message type identifier
 
 #### Server → Client Messages
 
-**SpeakV2Audio** — Receive audio chunks as they are generated
+**SpeakV2Audio** — Audio data in the format specified by the connection parameters
 
-**SpeakV2Connected** — Receive a connected message on a successful connection
+**SpeakV2Connected** — Sent immediately on a successful connection. Successor to the `/v1/speak` `Metadata` message.
 
   - `type` `Connected` **(required)** — Message type identifier
   - `request_id` string **(required)** — The unique identifier of the `/v2/speak` request
@@ -208,12 +210,12 @@ per-turn billing and timing.
   - `model_version` string **(required)** — Resolved model version
   - `model_uuids` string[] **(required)** — Resolved model UUIDs. A list, because a resolved model may be backed by more than one underlying model.
 
-**SpeakV2SpeechStarted** — Receive a message marking the start of a new turn, carrying the turn's unique identifier
+**SpeakV2SpeechStarted** — Emitted at the start of each new turn, before audio streaming begins. Carries the server-assigned `speech_id` that identifies the turn. Fires once per turn, not on internal auto-flush boundaries.
 
   - `type` `SpeechStarted` **(required)** — Message type identifier
   - `speech_id` string **(required)** — Server-minted identifier for this turn, of the form `dg_sp_<12 hex digits>`. Informational.
 
-**SpeakV2SpeechMetadata** — Receive per-turn billing and timing after a manual Flush
+**SpeakV2SpeechMetadata** — Emitted at turn boundaries (manual `Flush`), after all audio for the turn has been sent. Reports billing and timing for the completed turn.
 
   - `type` `SpeechMetadata` **(required)** — Message type identifier
   - `speech_id` string **(required)** — Server-assigned turn identifier
@@ -222,7 +224,7 @@ per-turn billing and timing.
   - `billable_character_count` integer **(required)** — Billable character count for this turn — the input character count with stripped control characters removed. Always less than or equal to `input_character_count`.
   - `controls_applied` { pronunciations_applied: integer, breaks_applied: integer, pronunciation_warnings: integer } **(required)** — Counts of the inline controls the server acted on during the turn. A pronunciation override that triggers an IPA warning is still applied best-effort and counted in `pronunciations_applied`; the warning is reported separately through a `Warning` and `pronunciation_warnings`.
 
-**SpeakV2SpeechInterrupted** — Receive what the user heard, and the interrupted turn's billing, after an Interrupt
+**SpeakV2SpeechInterrupted** — Sent in reply to an `Interrupt`, once synthesis has concluded and audio generation has stopped. Reports what the user heard, what they did not, and the billing and timing of the turn the interrupt landed in.
 
   - `type` `SpeechInterrupted` **(required)** — Message type identifier
   - `audio_played_ms` integer **(required)** — How much audio the client had played when the interrupt landed, in milliseconds from the start of the session. Echoes the `Interrupt`'s `playback_offset` when one was supplied. Otherwise it is the server's own total, representing the audio that has been generated so far. A client that sends its first `Interrupt` without an offset can use this value as the baseline the next one must advance past.
@@ -230,24 +232,24 @@ per-turn billing and timing.
   - `text_remaining` string — The portion of the turn's text the user did not hear. Omitted when the `Interrupt` carried no `playback_offset`.
   - `metadata` { speech_id: string, audio_duration_ms: integer, input_character_count: integer, billable_character_count: integer, controls_applied: { pronunciations_applied: integer, breaks_applied: integer, pronunciation_warnings: integer } } **(required)** — Billing and timing for a single turn.
 
-**SpeakV2Flushed** — Receive an echo confirming receipt of a manual Flush
+**SpeakV2Flushed** — Immediate echo on receipt of a manual `Flush`, confirming the server received it before synthesis completes. Not emitted for internal auto-flush boundaries.
 
   - `type` `Flushed` **(required)** — Message type identifier
   - `speech_id` string **(required)** — Server-assigned turn identifier
 
-**SpeakV2SessionMetadata** — Receive cumulative session totals before the socket closes
+**SpeakV2SessionMetadata** — Final server message before the WebSocket closes. Reports cumulative session totals across all turns.
 
   - `type` `SessionMetadata` **(required)** — Message type identifier
   - `total_audio_duration_ms` integer **(required)** — Cumulative audio duration produced across the session, in milliseconds. An `Interrupt` rebases this onto the audio the client actually played.
   - `total_input_character_count` integer **(required)** — Cumulative raw input character count across the session
   - `total_billable_character_count` integer **(required)** — Cumulative billable character count across the session
 
-**SpeakV2ConfigureSuccess** — Receive confirmation that a Configure was accepted and applied, echoing the applied configuration
+**SpeakV2ConfigureSuccess** — Sent when a `Configure` was accepted and applied. Echoes the configuration now in effect. A `Configure` that named no field is answered with an empty `applied` object.
 
   - `type` `ConfigureSuccess` **(required)** — Message type identifier
   - `applied` { speed: number } **(required)** — Synthesis configuration. A field is present only when it has been set on this session.
 
-**SpeakV2ConfigureFailure** — Receive notice that a Configure was rejected or failed to apply; the prior configuration is retained
+**SpeakV2ConfigureFailure** — Sent when a `Configure` was rejected. The stream is unaffected and the previous configuration stays in force. When the failure is tied to a specific field, `field` names it and `value` echoes the value that was rejected.
 
   - `type` `ConfigureFailure` **(required)** — Message type identifier
   - `code` `SPEED_OUT_OF_RANGE` | `SPEED_INCREMENT_INVALID` | `SPEED_NOT_SUPPORTED` | `CONTROL_COMBINATION_INVALID` | `INTERNAL_ERROR` **(required)** — Failure code, in `SCREAMING_SNAKE_CASE`. `SPEED_OUT_OF_RANGE`: outside the range the model publishes. `SPEED_INCREMENT_INVALID`: inside the published range but off the `0.05` increment. `SPEED_NOT_SUPPORTED`: this model or language has no runtime speed control at all. `CONTROL_COMBINATION_INVALID`: `speed` was set while a turn buffered behind the active one still carries a pronunciation control; pronunciation and speed cannot be combined, so flush that turn before setting speed (pronunciations in the active turn do not block the change). `INTERNAL_ERROR`: the configuration was acceptable but the server could not apply it — unlike the others, a server-side failure rather than a statement about the request.
@@ -255,7 +257,7 @@ per-turn billing and timing.
   - `value` number — The rejected value for `field`. Absent when there is no offending value to echo — `SPEED_NOT_SUPPORTED` names the field but carries no value, because the rejection is a property of the model.
   - `description` string **(required)** — A human-readable description of the failure
 
-**SpeakV2Warning** — Receive a warning; synthesis continues and the connection is unaffected
+**SpeakV2Warning** — Informational message; synthesis continues and the connection is unaffected. Every warning carries a `code` and a human-readable `description`.
 
   - `type` `Warning` **(required)** — Message type identifier
   - `code` string **(required)** — Warning code identifying the condition, in `SCREAMING_SNAKE_CASE`.
@@ -269,7 +271,7 @@ per-turn billing and timing.
     Interrupt-scoped codes, each meaning the `Interrupt` was ignored: `NO_AUDIO_GENERATED` (the session has produced no audio yet, so there is nothing to interrupt), `INTERRUPT_IN_PROGRESS` (an earlier `Interrupt` is still being processed — at most one is handled at a time), `INVALID_INTERRUPT_OFFSET` (the `playback_offset` did not advance past the position a prior interrupt established).
   - `description` string **(required)** — A human-readable description of the warning
 
-**SpeakV2Error** — Receive a fatal error message followed by a WebSocket close
+**SpeakV2Error** — A fatal, server-originated error. Always followed by a WebSocket close. Codes use Deepgram's `DOMAIN-NNNN` convention.
 
   - `type` `Error` **(required)** — Message type identifier
   - `code` `MESSAGE-0000` | `DATA-0000` | `DATA-0002` | `BIG-0000` | `NET-0000` | `NET-0001` | `NET-0002` | `NET-0003` | `NET-0004` **(required)** — A code identifying the error, e.g. `MESSAGE-0000` or `NET-0000`. `DATA-0002` covers invalid inline controls and speed, including an inline pause marker (pause is batch-only) and a pronunciation control combined with a `speed` other than `1.0`; `description` names the specific rule.
