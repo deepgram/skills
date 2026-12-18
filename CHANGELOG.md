@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Flux STT versioned model names for the Flux STT 1.5 release (deepgram-docs#1415). The bare names stay valid and keep tracking the current default version; the pinned `-v1.0` and `-v1.5` names are documented alongside them.
+[Unreleased]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.9.0...HEAD
+
+## [1.9.0] - 2026-12-18
+
+Flux STT v1.5 release. The skills document the versioned Flux STT model names from deepgram-docs#1415: `flux-general-en` and `flux-general-multi` stay valid and track the current default version, and the pinned `-v1.0` and `-v1.5` names are documented alongside them, along with `model_info` on `Connected` and the per-word `language` on `flux-general-multi-v1.5`. v1.5 and the pinned names are scoped to `api.deepgram.com`. The `api` references are regenerated from the live specs, which also picks up unrelated upstream drift (#26). The repository now carries an MIT license (#27). No skill is added or removed, so the `deepgram` plugin still lists 14 skills.
+
+```bash
+npx skills add deepgram/skills
+```
 
 ### Added
 
@@ -36,7 +44,7 @@ The same regeneration picked up upstream spec changes outside Flux STT.
 - API skill: `references/speak.md` adds `normalize_volume`, the 2,000-character REST text limit, and the current Flux TTS voice list, and updates message descriptions
 - API skill: `references/agent.md` and `references/projects.md` pick up upstream description and schema changes, including new Think providers and the key-creation request fields
 
-[Unreleased]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.8.0...HEAD
+[1.9.0]: https://github.com/deepgram/skills/compare/deepgram-skills-v1.8.0...deepgram-skills-v1.9.0
 
 ## [1.8.0] - 2026-10-29
 
